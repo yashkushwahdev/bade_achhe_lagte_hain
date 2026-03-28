@@ -1,0 +1,1617 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model AITask {
+  id         String     @id
+  repoId     String
+  taskName   String
+  prompt     String
+  context    Json?
+  model      String
+  status     String
+  result     String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime
+  Repository Repository @relation(fields: [repoId], references: [id])
+}
+
+model ActivityLog {
+  id           String        @id
+  userId       String?
+  action       String
+  details      Json?
+  workspaceId  String?
+  repoId       String?
+  orgId        String?
+  createdAt    DateTime      @default(now())
+  Organization Organization? @relation(fields: [orgId], references: [id])
+  Repository   Repository?   @relation(fields: [repoId], references: [id])
+  User         User?         @relation(fields: [userId], references: [id])
+  Workspace    Workspace?    @relation(fields: [workspaceId], references: [id])
+
+  @@index([action])
+  @@index([orgId])
+  @@index([repoId])
+  @@index([userId, createdAt])
+  @@index([workspaceId])
+}
+
+model AgentSession {
+  id        String      @id
+  userId    String
+  prompt    String
+  model     String
+  provider  String
+  status    String      @default("ACTIVE")
+  result    String?
+  createdAt DateTime    @default(now())
+  updatedAt DateTime
+  User      User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  AgentStep AgentStep[]
+}
+
+model AgentStep {
+  id           String       @id
+  sessionId    String
+  title        String
+  description  String?
+  status       String       @default("PENDING")
+  result       String?
+  toolCalls    Json?
+  position     Int
+  createdAt    DateTime     @default(now())
+  updatedAt    DateTime
+  AgentSession AgentSession @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+}
+
+model Artifact {
+  id            String      @id
+  workflowRunId String
+  name          String
+  path          String
+  sizeBytes     Int
+  expiresAt     DateTime?
+  createdAt     DateTime    @default(now())
+  WorkflowRun   WorkflowRun @relation(fields: [workflowRunId], references: [id])
+}
+
+model AuditLog {
+  id           String        @id
+  enterpriseId String?
+  orgId        String?
+  repoId       String?
+  actorId      String
+  action       String
+  resource     String
+  details      Json?
+  ipAddress    String?
+  userAgent    String?
+  createdAt    DateTime      @default(now())
+  User         User          @relation(fields: [actorId], references: [id])
+  Enterprise   Enterprise?   @relation(fields: [enterpriseId], references: [id])
+  Organization Organization? @relation(fields: [orgId], references: [id])
+  Repository   Repository?   @relation(fields: [repoId], references: [id])
+}
+
+model BoardCard {
+  id          String       @id
+  columnId    String
+  issueId     String?
+  prId        String?
+  noteTitle   String?
+  noteBody    String?
+  position    Int
+  createdAt   DateTime     @default(now())
+  BoardColumn BoardColumn  @relation(fields: [columnId], references: [id], onDelete: Cascade)
+  Issue       Issue?       @relation(fields: [issueId], references: [id])
+  PullRequest PullRequest? @relation(fields: [prId], references: [id])
+}
+
+model BoardColumn {
+  id           String       @id
+  boardId      String
+  name         String
+  position     Int
+  createdAt    DateTime     @default(now())
+  BoardCard    BoardCard[]
+  ProjectBoard ProjectBoard @relation(fields: [boardId], references: [id], onDelete: Cascade)
+}
+
+model BranchProtection {
+  id                   String     @id
+  repoId               String
+  pattern              String
+  requiredReviews      Int        @default(0)
+  requireSignedCommits Boolean    @default(false)
+  requireStatusChecks  Boolean    @default(false)
+  dismissStaleReviews  Boolean    @default(false)
+  createdAt            DateTime   @default(now())
+  updatedAt            DateTime
+  Repository           Repository @relation(fields: [repoId], references: [id])
+
+  @@unique([repoId, pattern])
+}
+
+model CodeScan {
+  id                String          @id
+  repositoryId      String
+  triggeredBy       String
+  status            String          @default("QUEUED")
+  scanType          String          @default("FULL")
+  commitSha         String?
+  branch            String?
+  totalFindings     Int             @default(0)
+  criticalCount     Int             @default(0)
+  highCount         Int             @default(0)
+  mediumCount       Int             @default(0)
+  lowCount          Int             @default(0)
+  secureCodingScore Float?
+  riskScore         Float?
+  shannonEnabled    Boolean         @default(false)
+  shannonScanId     String?
+  startedAt         DateTime?
+  completedAt       DateTime?
+  durationMs        Int?
+  errorMessage      String?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime
+  Vulnerability     Vulnerability[]
+
+  @@index([repositoryId])
+  @@index([status])
+}
+
+model CodeSymbol {
+  id         String     @id
+  repoId     String
+  name       String
+  type       String
+  path       String
+  line       Int
+  signature  String?
+  createdAt  DateTime   @default(now())
+  Repository Repository @relation(fields: [repoId], references: [id], onDelete: Cascade)
+
+  @@index([name])
+  @@index([repoId])
+}
+
+model Comment {
+  id            String       @id
+  body          String
+  authorId      String
+  issueId       String?
+  pullRequestId String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime
+  User          User         @relation(fields: [authorId], references: [id])
+  Issue         Issue?       @relation(fields: [issueId], references: [id])
+  PullRequest   PullRequest? @relation(fields: [pullRequestId], references: [id])
+
+  @@index([issueId])
+  @@index([pullRequestId])
+}
+
+model Community {
+  id              String            @id
+  slug            String            @unique
+  name            String
+  description     String?
+  avatar          String?
+  coverImage      String?
+  isSearchable    Boolean           @default(true)
+  creatorId       String
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime
+  User            User              @relation(fields: [creatorId], references: [id])
+  CommunityMember CommunityMember[]
+  CommunityPost   CommunityPost[]
+}
+
+model CommunityComment {
+  id            String        @id
+  text          String
+  postId        String
+  authorId      String
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime
+  User          User          @relation(fields: [authorId], references: [id])
+  CommunityPost CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+}
+
+model CommunityMember {
+  id          String    @id
+  communityId String
+  userId      String
+  role        String    @default("MEMBER")
+  joinedAt    DateTime  @default(now())
+  Community   Community @relation(fields: [communityId], references: [id])
+  User        User      @relation(fields: [userId], references: [id])
+
+  @@unique([communityId, userId])
+}
+
+model CommunityPost {
+  id                String              @id
+  title             String?
+  content           String
+  type              String              @default("discussion")
+  mediaUrl          String?
+  codeSnippet       Json?
+  repoLink          Json?
+  jobDetails        Json?
+  authorId          String
+  likes             Int                 @default(0)
+  views             Int                 @default(0)
+  communityId       String?
+  workspaceId       String?
+  researchPaperUrl  String?
+  createdAt         DateTime            @default(now())
+  updatedAt         DateTime
+  CommunityComment  CommunityComment[]
+  User              User                @relation(fields: [authorId], references: [id])
+  Community         Community?          @relation(fields: [communityId], references: [id])
+  Workspace         Workspace?          @relation(fields: [workspaceId], references: [id])
+  CommunityPostLike CommunityPostLike[]
+
+  @@index([authorId])
+  @@index([communityId, createdAt])
+}
+
+model CommunityPostLike {
+  id            String        @id
+  postId        String
+  userId        String
+  createdAt     DateTime      @default(now())
+  CommunityPost CommunityPost @relation(fields: [postId], references: [id], onDelete: Cascade)
+  User          User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([postId, userId])
+}
+
+model Conversation {
+  id                      String                    @id
+  type                    String                    @default("DIRECT")
+  name                    String?
+  lastMessageAt           DateTime                  @default(now())
+  createdAt               DateTime                  @default(now())
+  updatedAt               DateTime
+  ConversationParticipant ConversationParticipant[]
+  Message                 Message[]
+}
+
+model ConversationParticipant {
+  id             String       @id
+  conversationId String
+  userId         String
+  joinedAt       DateTime     @default(now())
+  lastReadAt     DateTime?
+  Conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  User           User         @relation(fields: [userId], references: [id])
+
+  @@unique([conversationId, userId])
+  @@index([userId])
+}
+
+model Country {
+  code String @id @db.Char(2)
+  name String @unique
+  User User[]
+}
+
+model Deployment {
+  id                 String               @id
+  environmentId      String
+  workflowRunId      String
+  status             String               @default("WAITING")
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime
+  Environment        Environment          @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  WorkflowRun        WorkflowRun          @relation(fields: [workflowRunId], references: [id], onDelete: Cascade)
+  DeploymentApproval DeploymentApproval[]
+}
+
+model DeploymentApproval {
+  id           String     @id
+  deploymentId String
+  userId       String
+  status       String
+  comment      String?
+  createdAt    DateTime   @default(now())
+  Deployment   Deployment @relation(fields: [deploymentId], references: [id], onDelete: Cascade)
+  User         User       @relation(fields: [userId], references: [id])
+}
+
+model Discussion {
+  id                                                           String               @id
+  repoId                                                       String
+  number                                                       Int
+  title                                                        String
+  body                                                         String?
+  category                                                     String               @default("GENERAL")
+  authorId                                                     String
+  locked                                                       Boolean              @default(false)
+  answerId                                                     String?              @unique
+  createdAt                                                    DateTime             @default(now())
+  updatedAt                                                    DateTime
+  DiscussionComment_Discussion_answerIdToDiscussionComment     DiscussionComment?   @relation("Discussion_answerIdToDiscussionComment", fields: [answerId], references: [id])
+  User                                                         User                 @relation(fields: [authorId], references: [id])
+  Repository                                                   Repository           @relation(fields: [repoId], references: [id])
+  DiscussionComment_DiscussionComment_discussionIdToDiscussion DiscussionComment[]  @relation("DiscussionComment_discussionIdToDiscussion")
+  DiscussionReaction                                           DiscussionReaction[]
+
+  @@unique([repoId, number])
+}
+
+model DiscussionComment {
+  id                                                    String               @id
+  discussionId                                          String
+  parentId                                              String?
+  authorId                                              String
+  body                                                  String
+  createdAt                                             DateTime             @default(now())
+  updatedAt                                             DateTime
+  Discussion_Discussion_answerIdToDiscussionComment     Discussion?          @relation("Discussion_answerIdToDiscussionComment")
+  User                                                  User                 @relation(fields: [authorId], references: [id])
+  Discussion_DiscussionComment_discussionIdToDiscussion Discussion           @relation("DiscussionComment_discussionIdToDiscussion", fields: [discussionId], references: [id], onDelete: Cascade)
+  DiscussionComment                                     DiscussionComment?   @relation("DiscussionCommentToDiscussionComment", fields: [parentId], references: [id], onDelete: Cascade)
+  other_DiscussionComment                               DiscussionComment[]  @relation("DiscussionCommentToDiscussionComment")
+  DiscussionReaction                                    DiscussionReaction[]
+}
+
+model DiscussionReaction {
+  id                String             @id
+  userId            String
+  discussionId      String?
+  commentId         String?
+  emoji             String
+  createdAt         DateTime           @default(now())
+  DiscussionComment DiscussionComment? @relation(fields: [commentId], references: [id], onDelete: Cascade)
+  Discussion        Discussion?        @relation(fields: [discussionId], references: [id], onDelete: Cascade)
+  User              User               @relation(fields: [userId], references: [id])
+
+  @@unique([userId, commentId, emoji])
+  @@unique([userId, discussionId, emoji])
+}
+
+model DomainScore {
+  id        String   @id
+  userId    String
+  domain    String
+  axis      String
+  score     Float    @default(0)
+  updatedAt DateTime
+
+  @@unique([userId, domain, axis])
+  @@index([userId])
+}
+
+model EncryptedSecret {
+  id           String        @id
+  name         String
+  value        String
+  repoId       String?
+  orgId        String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime
+  Organization Organization? @relation(fields: [orgId], references: [id])
+  Repository   Repository?   @relation(fields: [repoId], references: [id])
+
+  @@unique([orgId, name])
+  @@unique([repoId, name])
+}
+
+model Enterprise {
+  id                String             @id
+  slug              String             @unique
+  name              String
+  domain            String?
+  plan              String             @default("ENTERPRISE")
+  status            String             @default("ACTIVE")
+  ssoRequired       Boolean            @default(false)
+  twoFactorRequired Boolean            @default(false)
+  ipAllowlist       String[]
+  region            String             @default("us-east-1")
+  createdAt         DateTime           @default(now())
+  updatedAt         DateTime
+  AuditLog          AuditLog[]
+  EnterpriseMember  EnterpriseMember[]
+  EnterpriseUsage   EnterpriseUsage[]
+  Organization      Organization[]
+  Policy            Policy[]
+  RunnerGroup       RunnerGroup[]
+  SSOConfig         SSOConfig?
+  Subscription      Subscription?
+  TrustedDevice     TrustedDevice[]
+}
+
+model EnterpriseMember {
+  id           String     @id
+  enterpriseId String
+  userId       String
+  role         String     @default("MEMBER")
+  joinedAt     DateTime   @default(now())
+  Enterprise   Enterprise @relation(fields: [enterpriseId], references: [id])
+  User         User       @relation(fields: [userId], references: [id])
+
+  @@unique([enterpriseId, userId])
+}
+
+model EnterpriseUsage {
+  id             String     @id
+  enterpriseId   String
+  month          String
+  seatsUsed      Int        @default(0)
+  computeMinutes Int        @default(0)
+  storageBytes   BigInt     @default(0)
+  aiTokens       Int        @default(0)
+  updatedAt      DateTime
+  Enterprise     Enterprise @relation(fields: [enterpriseId], references: [id])
+
+  @@unique([enterpriseId, month])
+}
+
+model Environment {
+  id                  String                @id
+  repoId              String
+  name                String
+  waitDuration        Int?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime
+  Deployment          Deployment[]
+  Repository          Repository            @relation(fields: [repoId], references: [id], onDelete: Cascade)
+  EnvironmentReviewer EnvironmentReviewer[]
+  WorkflowJob         WorkflowJob[]
+
+  @@unique([repoId, name])
+}
+
+model EnvironmentReviewer {
+  id            String      @id
+  environmentId String
+  userId        String?
+  teamId        String?
+  Environment   Environment @relation(fields: [environmentId], references: [id], onDelete: Cascade)
+  Team          Team?       @relation(fields: [teamId], references: [id])
+  User          User?       @relation(fields: [userId], references: [id])
+
+  @@unique([environmentId, teamId])
+  @@unique([environmentId, userId])
+}
+
+model EscrowContract {
+  id           String   @id
+  jobId        String   @unique
+  amountLocked Float
+  status       String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime
+  Job          Job      @relation(fields: [jobId], references: [id])
+}
+
+model FeatureFlag {
+  id          String   @id
+  name        String   @unique
+  enabled     Boolean  @default(true)
+  description String?
+  updatedAt   DateTime
+}
+
+model Follow {
+  followerId                    String
+  followingId                   String
+  createdAt                     DateTime @default(now())
+  User_Follow_followerIdToUser  User     @relation("Follow_followerIdToUser", fields: [followerId], references: [id])
+  User_Follow_followingIdToUser User     @relation("Follow_followingIdToUser", fields: [followingId], references: [id])
+
+  @@id([followerId, followingId])
+  @@index([followerId])
+  @@index([followingId])
+}
+
+model FollowRequest {
+  id                                   String   @id
+  followerId                           String
+  followingId                          String
+  status                               String   @default("PENDING")
+  createdAt                            DateTime @default(now())
+  updatedAt                            DateTime
+  User_FollowRequest_followerIdToUser  User     @relation("FollowRequest_followerIdToUser", fields: [followerId], references: [id], onDelete: Cascade)
+  User_FollowRequest_followingIdToUser User     @relation("FollowRequest_followingIdToUser", fields: [followingId], references: [id], onDelete: Cascade)
+
+  @@unique([followerId, followingId])
+}
+
+model FreelancerProfile {
+  id            String      @id
+  userId        String      @unique
+  jobsCompleted Int         @default(0)
+  rating        Float       @default(0.0)
+  isPublic      Boolean     @default(true)
+  User          User        @relation(fields: [userId], references: [id])
+  JobReview     JobReview[]
+}
+
+model GPGKey {
+  id        String   @id
+  userId    String
+  keyId     String   @unique
+  publicKey String
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [userId], references: [id])
+}
+
+model GovernanceRule {
+  id          String   @id
+  axisName    String
+  operator    String
+  threshold   Float
+  action      String
+  description String?
+  active      Boolean  @default(true)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+
+  @@index([active])
+  @@index([axisName])
+}
+
+model Invoice {
+  id             String       @id
+  subscriptionId String
+  amount         Float
+  currency       String       @default("USD")
+  status         String
+  url            String?
+  issuedAt       DateTime     @default(now())
+  Subscription   Subscription @relation(fields: [subscriptionId], references: [id])
+}
+
+model Issue {
+  id                        String          @id
+  number                    Int
+  title                     String
+  body                      String?
+  status                    String          @default("OPEN")
+  authorId                  String
+  repoId                    String
+  milestoneId               String?
+  closedAt                  DateTime?
+  closedBy                  String?
+  stateReason               String?
+  createdAt                 DateTime        @default(now())
+  updatedAt                 DateTime
+  BoardCard                 BoardCard[]
+  Comment                   Comment[]
+  User_Issue_authorIdToUser User            @relation("Issue_authorIdToUser", fields: [authorId], references: [id])
+  User_Issue_closedByToUser User?           @relation("Issue_closedByToUser", fields: [closedBy], references: [id])
+  Milestone                 Milestone?      @relation(fields: [milestoneId], references: [id])
+  Repository                Repository      @relation(fields: [repoId], references: [id])
+  IssueAssignee             IssueAssignee[]
+  Label                     Label[]
+
+  @@unique([repoId, number])
+  @@index([authorId])
+  @@index([repoId, status])
+}
+
+model IssueAssignee {
+  id        String   @id
+  issueId   String
+  userId    String
+  createdAt DateTime @default(now())
+  Issue     Issue    @relation(fields: [issueId], references: [id])
+  User      User     @relation(fields: [userId], references: [id])
+
+  @@unique([issueId, userId])
+}
+
+model Job {
+  id             String           @id
+  title          String
+  description    String
+  budget         String?
+  type           String
+  techStack      String[]
+  status         String           @default("Open")
+  creatorId      String
+  orgId          String?
+  repositoryId   String?
+  metadata       Json?
+  createdAt      DateTime         @default(now())
+  updatedAt      DateTime
+  EscrowContract EscrowContract?
+  User           User             @relation(fields: [creatorId], references: [id])
+  Organization   Organization?    @relation(fields: [orgId], references: [id])
+  Repository     Repository?      @relation(fields: [repositoryId], references: [id])
+  JobApplication JobApplication[]
+  JobReview      JobReview[]
+}
+
+model JobApplication {
+  id          String   @id
+  jobId       String
+  applicantId String
+  status      String   @default("Pending")
+  stage       String   @default("Applied")
+  coverLetter String?
+  resumeUrl   String?
+  score       Float    @default(0)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+  User        User     @relation(fields: [applicantId], references: [id])
+  Job         Job      @relation(fields: [jobId], references: [id])
+
+  @@unique([jobId, applicantId])
+}
+
+model JobReview {
+  id                String            @id
+  jobId             String
+  freelancerId      String
+  reviewerId        String
+  rating            Float
+  comment           String?
+  createdAt         DateTime          @default(now())
+  FreelancerProfile FreelancerProfile @relation(fields: [freelancerId], references: [id])
+  Job               Job               @relation(fields: [jobId], references: [id])
+}
+
+model Label {
+  id          String        @id
+  name        String
+  color       String        @default("#cccccc")
+  description String?
+  repoId      String
+  Repository  Repository    @relation(fields: [repoId], references: [id])
+  Issue       Issue[]
+  PullRequest PullRequest[]
+
+  @@unique([repoId, name])
+}
+
+model LoginAttempt {
+  id            String   @id
+  email         String
+  ipAddress     String?
+  userAgent     String?
+  success       Boolean
+  failureReason String?
+  userId        String?
+  createdAt     DateTime @default(now())
+  User          User?    @relation(fields: [userId], references: [id])
+}
+
+model Message {
+  id                 String               @id
+  conversationId     String
+  senderId           String
+  content            String
+  type               String               @default("TEXT")
+  readBy             Json?
+  metadata           Json?
+  createdAt          DateTime             @default(now())
+  updatedAt          DateTime
+  Conversation       Conversation         @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  User               User                 @relation(fields: [senderId], references: [id])
+  MessageReadReceipt MessageReadReceipt[]
+
+  @@index([conversationId, createdAt])
+}
+
+model MessageReadReceipt {
+  id        String   @id
+  messageId String
+  userId    String
+  readAt    DateTime @default(now())
+  Message   Message  @relation(fields: [messageId], references: [id], onDelete: Cascade)
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([messageId, userId])
+  @@index([userId, messageId])
+}
+
+model Milestone {
+  id          String     @id
+  title       String
+  description String?
+  state       String     @default("OPEN")
+  dueDate     DateTime?
+  repoId      String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime
+  Issue       Issue[]
+  Repository  Repository @relation(fields: [repoId], references: [id])
+
+  @@unique([repoId, title])
+}
+
+model Notification {
+  id        String   @id
+  userId    String
+  type      String
+  title     String
+  message   String
+  read      Boolean  @default(false)
+  link      String?
+  metadata  Json?
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, read, createdAt])
+}
+
+model OAuthAccount {
+  id                String  @id
+  provider          String
+  providerAccountId String
+  accessToken       String?
+  refreshToken      String?
+  tokenType         String?
+  idToken           String?
+  scope             String?
+  userId            String
+  User              User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+}
+
+model OAuthProvider {
+  id          String   @id
+  name        String   @unique
+  displayName String
+  enabled     Boolean  @default(true)
+  icon        String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime
+}
+
+model OrgMember {
+  id           String       @id
+  orgId        String
+  userId       String
+  role         String       @default("MEMBER")
+  joinedAt     DateTime     @default(now())
+  Organization Organization @relation(fields: [orgId], references: [id])
+  User         User         @relation(fields: [userId], references: [id])
+
+  @@unique([orgId, userId])
+}
+
+model Organization {
+  id              String            @id
+  name            String
+  createdAt       DateTime          @default(now())
+  enterpriseId    String?
+  ActivityLog     ActivityLog[]
+  AuditLog        AuditLog[]
+  EncryptedSecret EncryptedSecret[]
+  Job             Job[]
+  OrgMember       OrgMember[]
+  Enterprise      Enterprise?       @relation(fields: [enterpriseId], references: [id])
+  Repository      Repository[]
+  Team            Team[]
+  Webhook         Webhook[]
+}
+
+model OutboxEvent {
+  id          String    @id
+  topic       String
+  payload     Json
+  processed   Boolean   @default(false)
+  error       String?
+  createdAt   DateTime  @default(now())
+  processedAt DateTime?
+
+  @@index([processed, createdAt])
+}
+
+model PRReview {
+  id            String      @id
+  pullRequestId String
+  reviewerId    String
+  status        String
+  body          String?
+  createdAt     DateTime    @default(now())
+  PullRequest   PullRequest @relation(fields: [pullRequestId], references: [id])
+  User          User        @relation(fields: [reviewerId], references: [id])
+}
+
+model Permission {
+  id        String    @id
+  role      String
+  resource  String
+  action    String
+  userId    String
+  expiresAt DateTime?
+}
+
+model Policy {
+  id           String     @id
+  enterpriseId String
+  type         String
+  name         String
+  config       Json
+  enforced     Boolean    @default(true)
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime
+  Enterprise   Enterprise @relation(fields: [enterpriseId], references: [id])
+}
+
+model PortfolioItem {
+  id           String   @id
+  userId       String
+  title        String
+  description  String
+  imageUrl     String?
+  demoUrl      String?
+  sourceUrl    String?
+  technologies String[]
+  featured     Boolean  @default(false)
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime
+  User         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, featured])
+  @@index([userId])
+  @@index([userId, order])
+}
+
+model Profile {
+  id               String       @id
+  userId           String       @unique
+  bio              String?
+  location         String?
+  website          String?
+  company          String?
+  twitter          String?
+  linkedin         String?
+  github           String?
+  profileReadme    String?
+  resumeUrl        String?
+  resumeFilename   String?
+  resumeUploadedAt DateTime?
+  showResume       Boolean      @default(false)
+  showReadme       Boolean      @default(true)
+  followersCount   Int          @default(0)
+  followingCount   Int          @default(0)
+  User             User         @relation(fields: [userId], references: [id])
+  SocialLink       SocialLink[]
+}
+
+model ProjectBoard {
+  id          String        @id
+  repoId      String
+  name        String
+  description String?
+  layout      String        @default("KANBAN")
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime
+  BoardColumn BoardColumn[]
+  Repository  Repository    @relation(fields: [repoId], references: [id])
+}
+
+model PullRequest {
+  id                              String      @id
+  number                          Int
+  title                           String
+  body                            String?
+  status                          String      @default("OPEN")
+  draft                           Boolean     @default(false)
+  base                            String
+  head                            String
+  authorId                        String
+  repoId                          String
+  mergedAt                        DateTime?
+  mergedBy                        String?
+  closedAt                        DateTime?
+  diffStats                       Json?
+  createdAt                       DateTime    @default(now())
+  updatedAt                       DateTime
+  BoardCard                       BoardCard[]
+  Comment                         Comment[]
+  PRReview                        PRReview[]
+  User_PullRequest_authorIdToUser User        @relation("PullRequest_authorIdToUser", fields: [authorId], references: [id])
+  User_PullRequest_mergedByToUser User?       @relation("PullRequest_mergedByToUser", fields: [mergedBy], references: [id])
+  Repository                      Repository  @relation(fields: [repoId], references: [id])
+  Label                           Label[]
+
+  @@unique([repoId, number])
+  @@index([authorId])
+  @@index([repoId, status])
+}
+
+model RadarHistory {
+  id         String   @id
+  userId     String
+  axisName   String
+  score      Float
+  recordedAt DateTime @default(now())
+
+  @@index([userId, axisName])
+  @@index([userId])
+}
+
+model RadarSnapshot {
+  id             String         @id
+  userId         String
+  scores         Json
+  createdAt      DateTime       @default(now())
+  UserSkillScore UserSkillScore @relation(fields: [userId], references: [userId])
+
+  @@index([userId, createdAt])
+}
+
+model Release {
+  id         String     @id
+  tagName    String
+  name       String
+  body       String?
+  draft      Boolean    @default(false)
+  prerelease Boolean    @default(false)
+  repoId     String
+  authorId   String
+  assets     Json?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime
+  User       User       @relation(fields: [authorId], references: [id])
+  Repository Repository @relation(fields: [repoId], references: [id])
+
+  @@unique([repoId, tagName])
+}
+
+model RepoPermission {
+  id         String     @id
+  teamId     String
+  repoId     String
+  level      String
+  Repository Repository @relation(fields: [repoId], references: [id])
+  Team       Team       @relation(fields: [teamId], references: [id])
+
+  @@unique([teamId, repoId])
+}
+
+model Repository {
+  id               String             @id
+  name             String
+  description      String?
+  isPublic         Boolean            @default(false)
+  language         String?
+  stars            Int                @default(0)
+  createdAt        DateTime           @default(now())
+  updatedAt        DateTime
+  settings         Json?              @default("{}")
+  ownerId          String
+  visibility       String             @default("PUBLIC")
+  isTemplate       Boolean            @default(false)
+  deletedAt        DateTime?
+  dependencies     Json?
+  orgId            String?
+  enterpriseId     String?
+  forkedFromId     String?
+  forksCount       Int                @default(0)
+  aiHealth         Int                @default(100)
+  aiHealthLabel    String             @default("Optimal")
+  techStack        String?
+  techColor        String?
+  license          Json?
+  openIssuesCount  Int                @default(0)
+  lastSyncAt       DateTime?
+  githubId         String?            @unique
+  htmlUrl          String?
+  cloneUrl         String?
+  sshUrl           String?
+  AITask           AITask[]
+  ActivityLog      ActivityLog[]
+  AuditLog         AuditLog[]
+  BranchProtection BranchProtection[]
+  CodeSymbol       CodeSymbol[]
+  Discussion       Discussion[]
+  EncryptedSecret  EncryptedSecret[]
+  Environment      Environment[]
+  Issue            Issue[]
+  Job              Job[]
+  Label            Label[]
+  Milestone        Milestone[]
+  ProjectBoard     ProjectBoard[]
+  PullRequest      PullRequest[]
+  Release          Release[]
+  RepoPermission   RepoPermission[]
+  Repository       Repository?        @relation("RepositoryToRepository", fields: [forkedFromId], references: [id])
+  other_Repository Repository[]       @relation("RepositoryToRepository")
+  Organization     Organization?      @relation(fields: [orgId], references: [id])
+  User             User               @relation(fields: [ownerId], references: [id])
+  SecurityAlert    SecurityAlert[]
+  StatusCheck      StatusCheck[]
+  Webhook          Webhook[]
+  Workflow         Workflow[]
+  WorkflowRun      WorkflowRun[]
+
+  @@index([language])
+  @@index([orgId])
+  @@index([ownerId])
+  @@index([visibility, createdAt])
+}
+
+model Runner {
+  id            String        @id
+  runnerGroupId String
+  name          String
+  status        String
+  os            String
+  arch          String
+  labels        String[]
+  version       String
+  lastSeenAt    DateTime      @default(now())
+  createdAt     DateTime      @default(now())
+  RunnerGroup   RunnerGroup   @relation(fields: [runnerGroupId], references: [id])
+  WorkflowJob   WorkflowJob[]
+}
+
+model RunnerGroup {
+  id           String     @id
+  enterpriseId String
+  name         String
+  allowsPublic Boolean    @default(false)
+  createdAt    DateTime   @default(now())
+  Runner       Runner[]
+  Enterprise   Enterprise @relation(fields: [enterpriseId], references: [id])
+}
+
+model SSHKey {
+  id        String   @id
+  userId    String
+  title     String
+  key       String
+  createdAt DateTime @default(now())
+  User      User     @relation(fields: [userId], references: [id])
+}
+
+model SSOConfig {
+  id           String     @id
+  enterpriseId String     @unique
+  provider     String
+  entryPoint   String
+  issuer       String
+  cert         String?
+  scimEnabled  Boolean    @default(false)
+  scimToken    String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime
+  Enterprise   Enterprise @relation(fields: [enterpriseId], references: [id])
+}
+
+model SecurityAlert {
+  id          String     @id
+  repoId      String
+  type        String     @default("VULNERABILITY")
+  severity    String
+  description String
+  resource    String?
+  status      String     @default("OPEN")
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime
+  Repository  Repository @relation(fields: [repoId], references: [id])
+}
+
+model Session {
+  id             String    @id
+  sessionId      String    @unique
+  userId         String
+  organizationId String?
+  workspaceId    String?
+  ipAddress      String?
+  userAgent      String?
+  csrfToken      String?
+  tokenVersion   Int       @default(1)
+  expiresAt      DateTime
+  revokedAt      DateTime?
+  lastActivityAt DateTime  @default(now())
+  createdAt      DateTime  @default(now())
+  User           User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([expiresAt])
+  @@index([userId])
+}
+
+model SkillRawMetrics {
+  userId                 String   @id
+  commitsPushed          Int      @default(0)
+  prCreated              Int      @default(0)
+  prMerged               Int      @default(0)
+  linesChanged           Int      @default(0)
+  mergeSuccessRate       Float    @default(0.0)
+  prApprovalRate         Float    @default(0.0)
+  rejectionRate          Float    @default(0.0)
+  revertRate             Float    @default(0.0)
+  testCoverageGain       Float    @default(0.0)
+  bugsReported           Int      @default(0)
+  bugsFixed              Int      @default(0)
+  bugAccuracy            Float    @default(0.0)
+  securityIssuesReported Int      @default(0)
+  vulnerabilitiesFixed   Int      @default(0)
+  commentsPosted         Int      @default(0)
+  prReviewsGiven         Int      @default(0)
+  crossRepoContribs      Int      @default(0)
+  reposCreated           Int      @default(0)
+  workspacesCreated      Int      @default(0)
+  largeFeaturesMerged    Int      @default(0)
+  designDocsCreated      Int      @default(0)
+  currentStreak          Int      @default(0)
+  weeklyActiveDays       Int      @default(0)
+  starsReceived          Int      @default(0)
+  forks                  Int      @default(0)
+  followers              Int      @default(0)
+  karma                  Int      @default(0)
+  updatedAt              DateTime
+  User                   User     @relation(fields: [userId], references: [id])
+}
+
+model SocialLink {
+  id        String  @id
+  profileId String
+  platform  String
+  url       String
+  Profile   Profile @relation(fields: [profileId], references: [id])
+}
+
+model StatusCheck {
+  id          String     @id
+  repoId      String
+  context     String
+  state       String
+  targetUrl   String?
+  description String?
+  commitSha   String
+  createdAt   DateTime   @default(now())
+  updatedAt   DateTime
+  Repository  Repository @relation(fields: [repoId], references: [id])
+
+  @@unique([repoId, commitSha, context])
+}
+
+model Subscription {
+  id                 String     @id
+  enterpriseId       String     @unique
+  planId             String
+  seats              Int
+  status             String
+  billingEmail       String?
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  updatedAt          DateTime
+  Invoice            Invoice[]
+  Enterprise         Enterprise @relation(fields: [enterpriseId], references: [id])
+}
+
+model Team {
+  id                  String                @id
+  name                String
+  organizationId      String
+  description         String?
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime
+  EnvironmentReviewer EnvironmentReviewer[]
+  RepoPermission      RepoPermission[]
+  Organization        Organization          @relation(fields: [organizationId], references: [id])
+  TeamMember          TeamMember[]
+}
+
+model TeamMember {
+  id     String @id
+  teamId String
+  userId String
+  role   String @default("MEMBER")
+  Team   Team   @relation(fields: [teamId], references: [id])
+  User   User   @relation(fields: [userId], references: [id])
+
+  @@unique([teamId, userId])
+}
+
+model Transaction {
+  id          String   @id
+  walletId    String
+  amount      Float
+  type        String
+  description String?
+  referenceId String?
+  createdAt   DateTime @default(now())
+  Wallet      Wallet   @relation(fields: [walletId], references: [id])
+
+  @@index([walletId, createdAt])
+}
+
+model TrustedDevice {
+  id           String     @id
+  enterpriseId String
+  hostname     String
+  os           String
+  fingerprint  String
+  status       String
+  lastSeenAt   DateTime   @default(now())
+  createdAt    DateTime   @default(now())
+  Enterprise   Enterprise @relation(fields: [enterpriseId], references: [id])
+}
+
+model User {
+  id                                              String                    @id
+  email                                           String                    @unique
+  username                                        String?                   @unique
+  password                                        String?
+  name                                            String?
+  avatar                                          String?
+  role                                            String                    @default("user")
+  profileCompleted                                Boolean                   @default(false)
+  orcidId                                         String?                   @unique
+  emailVerified                                   Boolean                   @default(false)
+  emailVerifiedAt                                 DateTime?
+  twoFactorEnabled                                Boolean                   @default(false)
+  accountLocked                                   Boolean                   @default(false)
+  tokenVersion                                    Int                       @default(1)
+  isPrivate                                       Boolean                   @default(false)
+  otpCode                                         String?
+  otpExpiresAt                                    DateTime?
+  emailPreferences                                Boolean                   @default(true)
+  country                                         String?
+  deletedAt                                       DateTime?
+  deleteScheduledFor                              DateTime?
+  createdAt                                       DateTime                  @default(now())
+  updatedAt                                       DateTime
+  showPortfolio                                   Boolean                   @default(true)
+  showRepositories                                Boolean                   @default(true)
+  showContributions                               Boolean                   @default(true)
+  pinnedItems                                     String[]
+  countryCode                                     String?                   @db.Char(2)
+  ActivityLog                                     ActivityLog[]
+  AgentSession                                    AgentSession[]
+  AuditLog                                        AuditLog[]
+  Comment                                         Comment[]
+  Community                                       Community[]
+  CommunityComment                                CommunityComment[]
+  CommunityMember                                 CommunityMember[]
+  CommunityPost                                   CommunityPost[]
+  CommunityPostLike                               CommunityPostLike[]
+  ConversationParticipant                         ConversationParticipant[]
+  DeploymentApproval                              DeploymentApproval[]
+  Discussion                                      Discussion[]
+  DiscussionComment                               DiscussionComment[]
+  DiscussionReaction                              DiscussionReaction[]
+  EnterpriseMember                                EnterpriseMember[]
+  EnvironmentReviewer                             EnvironmentReviewer[]
+  Follow_Follow_followerIdToUser                  Follow[]                  @relation("Follow_followerIdToUser")
+  Follow_Follow_followingIdToUser                 Follow[]                  @relation("Follow_followingIdToUser")
+  FollowRequest_FollowRequest_followerIdToUser    FollowRequest[]           @relation("FollowRequest_followerIdToUser")
+  FollowRequest_FollowRequest_followingIdToUser   FollowRequest[]           @relation("FollowRequest_followingIdToUser")
+  FreelancerProfile                               FreelancerProfile?
+  GPGKey                                          GPGKey[]
+  Issue_Issue_authorIdToUser                      Issue[]                   @relation("Issue_authorIdToUser")
+  Issue_Issue_closedByToUser                      Issue[]                   @relation("Issue_closedByToUser")
+  IssueAssignee                                   IssueAssignee[]
+  Job                                             Job[]
+  JobApplication                                  JobApplication[]
+  LoginAttempt                                    LoginAttempt[]
+  Message                                         Message[]
+  MessageReadReceipt                              MessageReadReceipt[]
+  Notification                                    Notification[]
+  OAuthAccount                                    OAuthAccount[]
+  OrgMember                                       OrgMember[]
+  PRReview                                        PRReview[]
+  PortfolioItem                                   PortfolioItem[]
+  Profile                                         Profile?
+  PullRequest_PullRequest_authorIdToUser          PullRequest[]             @relation("PullRequest_authorIdToUser")
+  PullRequest_PullRequest_mergedByToUser          PullRequest[]             @relation("PullRequest_mergedByToUser")
+  Release                                         Release[]
+  Repository                                      Repository[]
+  SSHKey                                          SSHKey[]
+  Session                                         Session[]
+  SkillRawMetrics                                 SkillRawMetrics?
+  TeamMember                                      TeamMember[]
+  Country                                         Country?                  @relation(fields: [countryCode], references: [code])
+  UserExtension                                   UserExtension[]
+  UserSettings                                    UserSettings?
+  UserSkillScore                                  UserSkillScore?
+  UserVerification                                UserVerification?
+  Wallet                                          Wallet?
+  Workspace                                       Workspace[]
+  WorkspaceInvite                                 WorkspaceInvite[]
+  WorkspaceMember_WorkspaceMember_invitedByToUser WorkspaceMember[]         @relation("WorkspaceMember_invitedByToUser")
+  WorkspaceMember_WorkspaceMember_userIdToUser    WorkspaceMember[]         @relation("WorkspaceMember_userIdToUser")
+  WorkspaceStar                                   WorkspaceStar[]
+
+  @@index([email, accountLocked])
+}
+
+model UserExtension {
+  id          String   @id
+  userId      String
+  extensionId String
+  publisher   String
+  name        String
+  version     String
+  enabled     Boolean  @default(true)
+  installedAt DateTime @default(now())
+  lastUsed    DateTime @default(now())
+  User        User     @relation(fields: [userId], references: [id])
+
+  @@unique([userId, extensionId])
+  @@index([userId])
+}
+
+model UserRadarState {
+  id          String   @id
+  userId      String
+  axisName    String
+  axisScore   Float    @default(0)
+  lastUpdated DateTime @default(now())
+
+  @@unique([userId, axisName])
+  @@index([userId])
+}
+
+model UserSettings {
+  userId            String   @id
+  emailPreferences  Boolean  @default(true)
+  isPrivate         Boolean  @default(false)
+  profileCompleted  Boolean  @default(false)
+  showPortfolio     Boolean  @default(true)
+  showRepositories  Boolean  @default(true)
+  showContributions Boolean  @default(true)
+  pinnedItems       String[]
+  theme             String   @default("system")
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  User              User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model UserSkillScore {
+  userId           String          @id
+  coding           Float           @default(0)
+  quality          Float           @default(0)
+  bugDetection     Float           @default(0)
+  security         Float           @default(0)
+  collaboration    Float           @default(0)
+  architecture     Float           @default(0)
+  consistency      Float           @default(0)
+  communityImpact  Float           @default(0)
+  lastCalculatedAt DateTime        @default(now())
+  RadarSnapshot    RadarSnapshot[]
+  User             User            @relation(fields: [userId], references: [id])
+}
+
+model UserVerification {
+  userId           String    @id
+  emailVerified    Boolean   @default(false)
+  emailVerifiedAt  DateTime?
+  twoFactorEnabled Boolean   @default(false)
+  otpCode          String?
+  otpExpiresAt     DateTime?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime
+  User             User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model VerificationToken {
+  id         String   @id
+  identifier String
+  token      String   @unique
+  expires    DateTime
+  createdAt  DateTime @default(now())
+
+  @@unique([identifier, token])
+}
+
+model Vulnerability {
+  id                String   @id
+  scanId            String
+  repositoryId      String
+  filePath          String
+  lineNumber        Int
+  endLine           Int?
+  codeSnippet       String?
+  vulnerabilityType String
+  severity          String
+  confidenceScore   Float    @default(0)
+  source            String?
+  sink              String?
+  dataFlowPath      String?
+  ahiExploitable    Boolean?
+  ahiSeverity       String?
+  ahiReasoning      String?
+  ahiPatchCode      String?
+  ahiConfidence     Float?
+  shannonConfirmed  Boolean?
+  shannonDetails    String?
+  validationSource  String   @default("CSS")
+  status            String   @default("OPEN")
+  dismissedBy       String?
+  fixedInCommit     String?
+  createdAt         DateTime @default(now())
+  updatedAt         DateTime
+  CodeScan          CodeScan @relation(fields: [scanId], references: [id], onDelete: Cascade)
+
+  @@index([repositoryId])
+  @@index([scanId])
+  @@index([severity])
+  @@index([vulnerabilityType])
+}
+
+model Wallet {
+  id          String        @id
+  userId      String        @unique
+  balance     Float         @default(0.0)
+  updatedAt   DateTime
+  Transaction Transaction[]
+  User        User          @relation(fields: [userId], references: [id])
+}
+
+model Webhook {
+  id              String            @id
+  url             String
+  secret          String?
+  orgId           String?
+  repoId          String?
+  events          String[]
+  active          Boolean           @default(true)
+  contentType     String            @default("application/json")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime
+  Organization    Organization?     @relation(fields: [orgId], references: [id])
+  Repository      Repository?       @relation(fields: [repoId], references: [id])
+  WebhookDelivery WebhookDelivery[]
+}
+
+model WebhookDelivery {
+  id           String   @id
+  webhookId    String
+  event        String
+  guid         String
+  requestBody  Json
+  responseBody String?
+  responseCode Int?
+  duration     Int?
+  status       String
+  createdAt    DateTime @default(now())
+  Webhook      Webhook  @relation(fields: [webhookId], references: [id])
+}
+
+model Workflow {
+  id              String            @id
+  repoId          String
+  name            String
+  path            String
+  state           String            @default("ACTIVE")
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime
+  Repository      Repository        @relation(fields: [repoId], references: [id])
+  WorkflowRun     WorkflowRun[]
+  WorkflowVersion WorkflowVersion[]
+
+  @@unique([repoId, path])
+}
+
+model WorkflowJob {
+  id            String       @id
+  workflowRunId String
+  name          String
+  status        String       @default("QUEUED")
+  conclusion    String?
+  startedAt     DateTime?
+  completedAt   DateTime?
+  runnerId      String?
+  needs         String[]
+  definition    Json?
+  matrix        Json?
+  steps         Json?
+  logs          String?
+  externalId    String?
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime
+  environmentId String?
+  Environment   Environment? @relation(fields: [environmentId], references: [id])
+  Runner        Runner?      @relation(fields: [runnerId], references: [id])
+  WorkflowRun   WorkflowRun  @relation(fields: [workflowRunId], references: [id])
+}
+
+model WorkflowRun {
+  id           String        @id
+  repoId       String
+  workflowId   String?
+  workflowName String
+  commitSha    String
+  event        String
+  status       String        @default("QUEUED")
+  conclusion   String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime
+  Artifact     Artifact[]
+  Deployment   Deployment[]
+  WorkflowJob  WorkflowJob[]
+  Repository   Repository    @relation(fields: [repoId], references: [id])
+  Workflow     Workflow?     @relation(fields: [workflowId], references: [id])
+}
+
+model WorkflowVersion {
+  id          String   @id
+  workflowId  String
+  version     Int
+  yamlContent String
+  commitSha   String
+  createdAt   DateTime @default(now())
+  Workflow    Workflow @relation(fields: [workflowId], references: [id])
+}
+
+model Workspace {
+  id              String            @id
+  name            String
+  description     String?
+  status          String            @default("Active")
+  ownerId         String
+  repoUrl         String?
+  visibility      String            @default("public")
+  accessPassword  String?
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime
+  starsCount      Int               @default(0)
+  forksCount      Int               @default(0)
+  forkedFrom      String?
+  ActivityLog     ActivityLog[]
+  CommunityPost   CommunityPost[]
+  User            User              @relation(fields: [ownerId], references: [id])
+  WorkspaceInvite WorkspaceInvite[]
+  WorkspaceMember WorkspaceMember[]
+  WorkspaceStar   WorkspaceStar[]
+}
+
+model WorkspaceInvite {
+  id          String    @id
+  workspaceId String
+  email       String
+  role        String
+  invitedBy   String
+  token       String    @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  User        User      @relation(fields: [invitedBy], references: [id])
+  Workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@index([email])
+  @@index([token])
+  @@index([workspaceId])
+}
+
+model WorkspaceMember {
+  id                                   String    @id
+  workspaceId                          String
+  userId                               String
+  role                                 String
+  invitedBy                            String?
+  joinedAt                             DateTime  @default(now())
+  User_WorkspaceMember_invitedByToUser User?     @relation("WorkspaceMember_invitedByToUser", fields: [invitedBy], references: [id])
+  User_WorkspaceMember_userIdToUser    User      @relation("WorkspaceMember_userIdToUser", fields: [userId], references: [id], onDelete: Cascade)
+  Workspace                            Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([workspaceId, userId])
+  @@index([userId])
+  @@index([workspaceId])
+}
+
+model WorkspaceStar {
+  id          String    @id
+  userId      String
+  workspaceId String
+  createdAt   DateTime  @default(now())
+  User        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  Workspace   Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, workspaceId])
+  @@index([userId])
+  @@index([workspaceId])
+}
