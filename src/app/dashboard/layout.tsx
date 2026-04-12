@@ -2,8 +2,9 @@
 
 import { useState } from "react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
+import { useEffect } from "react";
 import { 
   LayoutDashboard, 
   Users, 
@@ -13,7 +14,12 @@ import {
   AlertTriangle, 
   Settings,
   LogOut,
-  Menu
+  Menu,
+  FolderGit2,
+  GitPullRequest,
+  Cpu,
+  Bell,
+  TerminalSquare
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -21,17 +27,32 @@ import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 const navigation = [
   { name: "Dashboard", href: "/dashboard", icon: LayoutDashboard },
   { name: "Users", href: "/dashboard/users", icon: Users },
+  { name: "Repositories", href: "/dashboard/repositories", icon: FolderGit2 },
+  { name: "Pull Requests", href: "/dashboard/pull-requests", icon: GitPullRequest },
   { name: "Jobs", href: "/dashboard/jobs", icon: Briefcase },
+  { name: "AI Usage", href: "/dashboard/ai-usage", icon: Cpu },
   { name: "Hackathons", href: "/dashboard/hackathons", icon: Trophy },
   { name: "Posts", href: "/dashboard/posts", icon: FileText },
+  { name: "Notifications", href: "/dashboard/notifications", icon: Bell },
   { name: "Reports", href: "/dashboard/reports", icon: AlertTriangle },
+  { name: "Logs", href: "/dashboard/logs", icon: TerminalSquare },
   { name: "Settings", href: "/dashboard/settings", icon: Settings },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const { data: session } = useSession();
   const [sidebarOpen, setSidebarOpen] = useState(false);
+
+  // Auto-refresh the server components every 5 seconds for real-time updates
+  useEffect(() => {
+    const interval = setInterval(() => {
+      router.refresh();
+    }, 5000); // 5 seconds polling
+
+    return () => clearInterval(interval);
+  }, [router]);
 
   return (
     <div className="min-h-screen bg-neutral-950 flex dark">

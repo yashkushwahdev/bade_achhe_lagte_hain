@@ -1,6 +1,7 @@
 import { prisma } from "@/lib/prisma";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Users, Briefcase, Trophy, MessageSquare, Activity, TrendingUp, UserCheck, AlertTriangle } from "lucide-react";
+import { DashboardCharts } from "@/components/ui/dashboard-charts";
 
 export default async function Dashboard() {
   // Fetch real stats from the database
@@ -30,6 +31,27 @@ export default async function Dashboard() {
     { name: "Locked Accounts", value: openReports.toLocaleString(), icon: AlertTriangle, color: "text-red-400", bg: "bg-red-400/10 border-red-500/20" },
   ];
 
+  // Dummy data for charts - in real app, group by date using Prisma
+  const userGrowthData = [
+    { date: "Mon", users: Math.floor(Math.random() * 50) + 10 },
+    { date: "Tue", users: Math.floor(Math.random() * 80) + 20 },
+    { date: "Wed", users: Math.floor(Math.random() * 120) + 40 },
+    { date: "Thu", users: Math.floor(Math.random() * 100) + 60 },
+    { date: "Fri", users: Math.floor(Math.random() * 150) + 80 },
+    { date: "Sat", users: Math.floor(Math.random() * 90) + 100 },
+    { date: "Sun", users: totalUsers },
+  ];
+
+  const repoTrendsData = [
+    { date: "Mon", repos: 5 },
+    { date: "Tue", repos: 12 },
+    { date: "Wed", repos: 25 },
+    { date: "Thu", repos: 18 },
+    { date: "Fri", repos: 30 },
+    { date: "Sat", repos: 42 },
+    { date: "Sun", repos: 55 },
+  ];
+
   return (
     <div className="space-y-8">
       <div>
@@ -56,6 +78,8 @@ export default async function Dashboard() {
           );
         })}
       </div>
+
+      <DashboardCharts userGrowth={userGrowthData} repoTrends={repoTrendsData} />
 
       {/* Recent Activity */}
       <div className="grid gap-6 lg:grid-cols-2">
